@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reparar Cuenta de Claudio</title>
+  <style>
+    body { font-family: sans-serif; padding: 40px; line-height: 1.6; max-width: 600px; margin: 0 auto; }
+    .success { color: green; font-weight: bold; }
+    .error { color: red; font-weight: bold; }
+    .log { background: #f4f4f4; padding: 10px; border-radius: 5px; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <h1>Reparando cuenta atascada...</h1>
+  <div id="logs" class="log">Iniciando proceso...<br></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js';
+    import { getFirestore, doc, setDoc } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js';
+
+    const apiKey = "AIzaSyClLY5K5hnSCuNIDQJCgJYMgMV1vLx7GtA";
+    const emailToFix = "claudio.caffi@net-ce.cl";
+
+    const firebaseConfig = {
+      "projectId": "gen-lang-client-0396237048",
+      "appId": "1:64291716872:web:aa2bdef01123197e6cb6bd",
+      "apiKey": apiKey,
+      "authDomain": "gen-lang-client-0396237048.firebaseapp.com"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const logs = document.getElementById('logs');
+    function log(msg, type='') {
+      logs.innerHTML += `<span class="${type}">${msg}</span><br>`;
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        log("No has iniciado sesión. Por favor abre la app principal en otra pestaña, asegúrate de estar logueado como dariensecheverria@gmail.com, y luego recarga esta página.", "error");
+        return;
+      }
+      log(`Detectada sesión activa: ${user.email}`);
+
+      try {
+        log(`Buscando el UID de ${emailToFix} en Firebase Auth...`);
+        const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: [emailToFix] })
+        });
+        const data = await response.json();
+
+        let uid = null;
+        if (data.users && data.users.length > 0) {
+          uid = data.users[0].localId;
+          log(`¡Usuario encontrado! UID: ${uid}`, "success");
+        } else {
+          log(`El usuario no existe en Auth. Esto es raro, intenta crearlo en la app.`, "error");
+          return;
+        }
+
+        log("Creando su perfil en la base de datos (Firestore)...");
+        await setDoc(doc(db, 'users', uid), {
+          uid: uid,
+          name: 'Claudio Caffi',
+          email: emailToFix,
+          username: 'claudio',
+          role: 'master',
+          isActive: true,
+          requiresPasswordChange: true
+        });
+        log("¡Perfil guardado correctamente!", "success");
+
+        log("Enviando un correo de restablecimiento de contraseña para que Claudio pueda crear su propia clave...");
+        await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestType: "PASSWORD_RESET", email: emailToFix })
+        });
+        log("¡Correo enviado!", "success");
+
+        log("=============== COMPLETADO ===============", "success");
+        log("Ya puedes cerrar esta ventana. Claudio ahora aparecerá en tu lista de 'Personal' como Master.");
+        log("Pídele a Claudio que revise su correo electrónico para establecer su contraseña y poder entrar a NetFlow.");
+
+      } catch (err) {
+        log(`Ocurrió un error inesperado: ${err.message}`, "error");
+      }
+    });
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "name": "NetFlow",
+  "description": "SaaS para gestión de ventas, inventario y POS para PyMEs",
+  "requestFramePermissions": ["camera"]
+}

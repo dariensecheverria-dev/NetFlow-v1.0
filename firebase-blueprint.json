@@ -1,0 +1,575 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "A company using the POS system.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the company."
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "inactive", "trial"],
+          "description": "The subscription status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "adminPin": {
+          "type": "string",
+          "description": "Optional PIN for admin overrides."
+        },
+        "maxTerminals": {
+          "type": "number",
+          "description": "Maximum number of allowed terminals for this company."
+        },
+        "maxBranches": {
+          "type": "number",
+          "description": "Maximum number of allowed branches for this company."
+        },
+        "rut": {
+          "type": "string"
+        },
+        "businessName": {
+          "type": "string"
+        },
+        "commercialBusiness": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "ownerName": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "billingEmail": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["trial", "emprendedor", "negocio", "ilimitado"]
+        },
+        "expirationDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["up_to_date", "pending", "overdue"]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "logoUrl": {
+          "type": "string"
+        },
+        "ticketFooter": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "subscriptionStatus", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the application, with specific roles.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The unique identifier of the user (from Firebase Auth)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The email address of the user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["master", "owner", "admin", "cashier"],
+          "description": "The role of the user."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company this user belongs to."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch this user belongs to."
+        }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A product available for sale.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the product."
+        },
+        "sku": {
+          "type": "string",
+          "description": "The stock keeping unit identifier."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product."
+        },
+        "stock": {
+          "type": "number",
+          "description": "The current stock level of the product."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the product."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch."
+        }
+      },
+      "required": ["name", "sku", "price", "stock", "category"]
+    },
+    "SaleItem": {
+      "title": "SaleItem",
+      "description": "An item included in a sale.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "The ID of the product sold or purchased."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product at the time of transaction."
+        },
+        "cost": {
+          "type": "number",
+          "description": "The cost of the product at the time of transaction based on FIFO."
+        },
+        "discount": {
+          "type": "number",
+          "description": "The discount explicitly applied to this line item."
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["percentage", "fixed"],
+          "description": "The method of the discount evaluated."
+        }
+      },
+      "required": ["productId", "quantity", "price"]
+    },
+    "PurchaseOrderItem": {
+      "title": "PurchaseOrderItem",
+      "description": "An item included in a purchase order.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "description": "The ID of the product purchased."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the product purchased."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product at the time of transaction."
+        }
+      },
+      "required": ["productId", "quantity", "price"]
+    },
+    "MultiPaymentDetail": {
+      "title": "MultiPaymentDetail",
+      "description": "A detail for a multi-payment transaction.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": ["cash", "card", "transfer"],
+          "description": "The payment method used."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount paid with this method."
+        }
+      },
+      "required": ["method", "amount"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A record of a completed sale.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date and time the sale was completed."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/SaleItem"
+          },
+          "description": "The items included in the sale."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total amount of the sale."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "The subtotal amount of the sale prior to global discount."
+        },
+        "totalDiscount": {
+          "type": "number",
+          "description": "The total amount of savings the user got from discounts."
+        },
+        "globalDiscountType": {
+          "type": "string",
+          "enum": ["percentage", "fixed"],
+          "description": "The type of the global discount evaluated."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "card", "transfer", "fiado", "multipago"],
+          "description": "The method of payment used."
+        },
+        "multiPayments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/MultiPaymentDetail"
+          },
+          "description": "Details for multi-payment transactions."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "The name of the customer (for 'fiado')."
+        },
+        "cashierId": {
+          "type": "string",
+          "description": "The ID of the user who processed the sale."
+        },
+        "cashierName": {
+          "type": "string"
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch."
+        }
+      },
+      "required": ["date", "items", "total", "paymentMethod", "cashierId"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "A record of a purchase order.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date and time the order was created."
+        },
+        "supplier": {
+          "type": "string",
+          "description": "The name of the supplier."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/PurchaseOrderItem"
+          },
+          "description": "The items included in the order."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total amount of the order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "cancelled"],
+          "description": "The status of the order."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch."
+        }
+      },
+      "required": ["date", "supplier", "items", "total", "status"]
+    },
+    "Terminal": {
+      "title": "Terminal",
+      "description": "A physical terminal or device used for POS operations.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the terminal."
+        },
+        "lastRegisterId": {
+          "type": "string",
+          "description": "The ID of the last cash register session on this terminal."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch."
+        }
+      },
+      "required": ["name", "companyId"]
+    },
+    "CashRegister": {
+      "title": "CashRegister",
+      "description": "A record of a cash register session (shift).",
+      "type": "object",
+      "properties": {
+        "cashierId": {
+          "type": "string",
+          "description": "The ID of the cashier."
+        },
+        "terminalId": {
+          "type": "string",
+          "description": "The ID of the terminal."
+        },
+        "openedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date and time the register was opened."
+        },
+        "closedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date and time the register was closed."
+        },
+        "initialAmount": {
+          "type": "number",
+          "description": "The initial amount of cash in the register."
+        },
+        "expectedAmount": {
+          "type": "number",
+          "description": "The expected amount of cash in the register at closing."
+        },
+        "actualAmount": {
+          "type": "number",
+          "description": "The actual amount of cash counted at closing."
+        },
+        "difference": {
+          "type": "number",
+          "description": "The difference between expected and actual amount."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed"],
+          "description": "The status of the register session."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        },
+        "branchId": {
+          "type": "string",
+          "description": "The ID of the branch."
+        }
+      },
+      "required": ["cashierId", "openedAt", "initialAmount", "status", "companyId"]
+    },
+    "CashMovement": {
+      "title": "CashMovement",
+      "description": "A record of a cash movement (in or out) from the register.",
+      "type": "object",
+      "properties": {
+        "registerId": {
+          "type": "string",
+          "description": "The ID of the cash register session."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["in", "out"],
+          "description": "The type of movement."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the movement."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason for the movement."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date and time of the movement."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "The ID of the company."
+        }
+      },
+      "required": ["registerId", "type", "amount", "reason", "date", "companyId"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "A customer record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "rut": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "creditLimit": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "companyId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "companyId", "createdAt"]
+    },
+    "DebtPayment": {
+      "title": "DebtPayment",
+      "description": "A record of a debt payment from a customer.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "card", "transfer"] },
+        "notes": { "type": "string" },
+        "companyId": { "type": "string" },
+        "cashierId": { "type": "string" },
+        "registerId": { "type": "string" }
+      },
+      "required": ["customerId", "amount", "date", "paymentMethod", "companyId", "cashierId"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "A physical branch or location of a company.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the branch."
+        },
+        "address": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "companyId": {
+          "type": "string"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "companyId", "isActive", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/companies/{companyId}": {
+      "schema": {
+        "$ref": "#/entities/Company"
+      },
+      "description": "Stores company records and subscription data."
+    },
+    "/branches/{branchId}": {
+      "schema": {
+        "$ref": "#/entities/Branch"
+      },
+      "description": "Stores branch information for companies."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores user profiles and roles."
+    },
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Stores product catalog and inventory."
+    },
+    "/sales/{saleId}": {
+      "schema": {
+        "$ref": "#/entities/Sale"
+      },
+      "description": "Stores completed sales records."
+    },
+    "/purchaseOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/PurchaseOrder"
+      },
+      "description": "Stores purchase orders records."
+    },
+    "/terminals/{terminalId}": {
+      "schema": {
+        "$ref": "#/entities/Terminal"
+      },
+      "description": "Stores terminal information."
+    },
+    "/cashRegisters/{registerId}": {
+      "schema": {
+        "$ref": "#/entities/CashRegister"
+      },
+      "description": "Stores cash register sessions."
+    },
+    "/cashMovements/{movementId}": {
+      "schema": {
+        "$ref": "#/entities/CashMovement"
+      },
+      "description": "Stores cash movements."
+    },
+    "/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Stores customer records."
+    },
+    "/debtPayments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/DebtPayment"
+      },
+      "description": "Stores debt payment records."
+    }
+  }
+}

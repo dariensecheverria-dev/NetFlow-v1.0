@@ -1,0 +1,54 @@
+Registro de Bugs y Soluciones
+=============================
+
+Bug #1: Efectivo Esperado duplicado en el cierre de caja
+- Error: Al realizar una venta en efectivo, el sistema registraba la venta y además creaba automáticamente un "Movimiento de Caja" de tipo ingreso por el mismo monto. Esto causaba que el cálculo del efectivo esperado al cerrar la caja sumara la venta dos veces.
+- Solución: Se eliminó la creación automática del movimiento de caja al finalizar una venta en `POS.tsx`. Las ventas se suman de forma independiente en el cálculo de cierre.
+
+Bug #2: Ventas de Dueños/Master sin sucursal asignada
+- Error: Como los roles globales (Dueño/Master) no tienen una sucursal asignada en su perfil, las ventas y aperturas de caja que realizaban quedaban sin `branchId`, volviéndose invisibles en los filtros por sucursal.
+- Solución: Se modificó la lógica en `POS.tsx` y `AppContext.tsx` para que las Ventas, Cajas y Movimientos de Caja hereden el `branchId` del *Terminal* (equipo físico) que se está utilizando, en lugar de depender exclusivamente del perfil del usuario.
+
+Bug #3: Vinculación frágil entre Ventas y Cajas
+- Error: El cierre de caja calculaba los totales buscando ventas por `cashierId` y fecha, lo cual podía fallar si un usuario operaba múltiples cajas o si varios usuarios operaban la misma caja.
+- Solución: Se agregó el campo `registerId` a las ventas, vinculándolas directamente a la caja abierta en ese momento, asegurando una cuadratura exacta.
+
+Bug #4: Error de permisos insuficientes en Firebase (Missing or insufficient permissions)
+- Error: Al implementar la nueva colección de "Sucursales" (branches), los usuarios (incluso dueños) recibían un error de permisos denegados al intentar leer o escribir en la base de datos.
+- Solución: Se actualizaron las reglas de seguridad de Firestore (`firestore.rules`) para incluir la colección `branches` y permitir el acceso validando el `companyId` del usuario autenticado.
+
+Bug #5: Asignación errónea de sucursal a roles globales (Dueño/Master)
+- Error: En la vista de creación/edición de usuarios, era posible asignarle una sucursal específica a usuarios con rol de Dueño o Master, lo que contradecía su naturaleza de acceso global a toda la empresa.
+- Solución: Se deshabilitó el selector de sucursales para estos roles en `Users.tsx` y se forzó la eliminación del `branchId` (asignando `null`) en la base de datos al guardar un usuario con rol global.
+
+Bug #6: Eliminación de equipos con cajas abiertas
+- Error: Un dueño podía eliminar un equipo (terminal) desde la configuración incluso si este tenía una caja abierta en ese momento, dejando los datos de la caja huérfanos y causando errores en el cierre.
+- Solución: Se agregó una validación en `Devices.tsx` que verifica si el equipo tiene una caja con estado 'open' y bloquea la eliminación mostrando un mensaje de advertencia.
+
+Bug #7: Errores de inicio de sesión genéricos ("Usuario o contraseña incorrecto")
+- Error: El sistema no entregaba retroalimentación clara cuando fallaba la creación de un usuario por problemas de Firebase Auth (ej. correo ya en uso, contraseña débil).
+- Solución: Se mejoró el manejo de errores en `Users.tsx` (bloque try/catch de `createUserWithEmailAndPassword`) para capturar los códigos específicos de Firebase Auth y mostrar mensajes amigables en la interfaz.
+
+Bug #8: Errores de TypeScript en Inventario (Importación CSV y Categorías)
+- Error: Al intentar importar productos vía CSV o gestionar categorías, la aplicación fallaba por variables de estado faltantes y acceso incorrecto a propiedades de los objetos.
+- Solución: Se inicializaron las variables de estado correctas en `Inventory.tsx` y se ajustaron las referencias a las propiedades para que coincidieran con las interfaces definidas.
+
+Bug #9: Errores de TypeScript en Órdenes de Compra
+- Error: Al crear nuevos ítems para órdenes de compra, el sistema arrojaba errores porque las variables de estado no estaban inicializadas correctamente.
+- Solución: Se inicializaron correctamente las variables de estado para los nuevos ítems en `PurchaseOrders.tsx`.
+
+Bug #10: Pérdida accidental de código en POS.tsx (Inicialización de Terminal)
+- Error: Durante una refactorización, se eliminó accidentalmente el bloque de código (`useEffect`) responsable de inicializar el terminal y obtener el `deviceId`, lo que rompía el flujo de apertura de caja.
+- Solución: Se restauró el código eliminado y se refactorizó la gestión del estado del terminal para que fuera reactiva a los cambios usando `useMemo`.
+
+Bug #11: Error de sintaxis en Configuración (Settings.tsx)
+- Error: Un error de sintaxis menor impedía la correcta compilación de la vista de configuración.
+- Solución: Se corrigió la sintaxis en el componente `Settings.tsx` para restaurar su funcionamiento.
+
+Bug #12: Filtro de seguridad débil en importación de CSV
+- Error: El sistema permitía subir archivos CSV que no eran inventarios (ej. una lista de clientes) porque la validación solo exigía que existiera una palabra clave (como "nombre") en la primera fila.
+- Solución: Se reforzó la validación en `Inventory.tsx`. Ahora se exige estrictamente que el archivo tenga extensión `.csv` o `.txt`, y que la primera fila contenga obligatoriamente un identificador de producto (Nombre/Artículo) Y un indicador de valor (Precio/Stock/SKU).
+
+Bug #13: Botón "Confirmar Apertura" de caja no hacía nada (Falla silenciosa)
+- Error: Si un administrador intentaba abrir caja en un equipo que estaba autorizado pero asignado a OTRA sucursal (o sin sucursal), el sistema permitía llenar el formulario pero al presionar "Confirmar" no pasaba nada, sin mostrar ningún error.
+- Solución: Se agregó una validación en `POS.tsx`. Ahora, si el equipo no pertenece a la sucursal del usuario, el botón "Abrir Caja" mostrará inmediatamente un error rojo indicando: "Este equipo no está asignado a su sucursal. Pida al dueño que lo asigne correctamente en Configuración > Equipos."

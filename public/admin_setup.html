@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Make Admin</title>
+    <script type="module">
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js';
+      import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js';
+      import { getFirestore, doc, setDoc } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js';
+
+      const firebaseConfig = {
+        "projectId": "gen-lang-client-0396237048",
+        "appId": "1:64291716872:web:aa2bdef01123197e6cb6bd",
+        "apiKey": "AIzaSyClLY5K5hnSCuNIDQJCgJYMgMV1vLx7GtA",
+        "authDomain": "gen-lang-client-0396237048.firebaseapp.com",
+        "storageBucket": "gen-lang-client-0396237048.firebasestorage.app",
+        "messagingSenderId": "64291716872"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      async function run() {
+        try {
+          // Attempt to create user
+          let userUid = null;
+          try {
+            const cred = await createUserWithEmailAndPassword(auth, 'claudio.caffi@net-ce.cl', 'caffi123');
+            userUid = cred.user.uid;
+            console.log("Created auth user");
+            document.body.innerHTML += "<p>Created auth user</p>";
+          } catch(e) {
+            if (e.code === 'auth/email-already-in-use') {
+              console.log("User already exists. Attempting sign in...");
+              document.body.innerHTML += "<p>User already exists. Attempting sign in...</p>";
+              const cred = await signInWithEmailAndPassword(auth, 'claudio.caffi@net-ce.cl', 'caffi123');
+              userUid = cred.user.uid;
+            } else {
+              throw e;
+            }
+          }
+          
+          if(userUid) {
+            await setDoc(doc(db, 'users', userUid), {
+              uid: userUid,
+              name: 'Claudio Caffi (Admin)',
+              email: 'claudio.caffi@net-ce.cl',
+              username: 'claudio.caffi',
+              role: 'master',
+              isActive: true,
+              requiresPasswordChange: false
+            });
+            console.log("Successfully wrote user doc");
+            document.body.innerHTML += "<h2>Success! User is now master.</h2>";
+          }
+
+        } catch (error) {
+          console.error(error);
+          document.body.innerHTML += `<p style="color:red;">Error: ${error.message}</p>`;
+        }
+      }
+
+      run();
+    </script>
+  </head>
+  <body>
+    <h1>Provisioning super admin...</h1>
+  </body>
+</html>

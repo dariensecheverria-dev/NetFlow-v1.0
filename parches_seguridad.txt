@@ -1,0 +1,46 @@
+REGISTRO DE PARCHES DE SEGURIDAD (FIRESTORE RULES)
+Fecha: 15 de Abril de 2026
+
+Durante la auditoría de seguridad (Sombrero Blanco/Gris/Negro), se detectaron y corrigieron las siguientes vulnerabilidades críticas en la base de datos (Firebase):
+
+1. FUGA DE DATOS ENTRE EMPRESAS (El "Libro Abierto")
+- Problema: Las colecciones `users` y `companies` permitían lectura (read/list) a cualquier usuario autenticado. Un cajero de la Empresa A podía descargar los datos de la Empresa B.
+- Solución: Se restringió la lectura. Ahora un usuario solo puede leer su propio documento, y los dueños/admins solo pueden leer documentos que coincidan con su `companyId`.
+
+2. INYECCIÓN DE DATOS MULTI-EMPRESA (El "Fantasma")
+- Problema: La regla `isDocInCompany` permitía crear documentos si el campo `companyId` no existía. Un atacante podía crear productos o ventas sin `companyId` que se harían visibles para todas las empresas del sistema.
+- Solución: Se hizo obligatorio el campo `companyId` en la creación de todos los documentos (productos, ventas, clientes, etc.) y se exige que coincida exactamente con el `companyId` del usuario que realiza la acción.
+
+3. EXPOSICIÓN DE TERMINALES
+- Problema: La colección `terminals` permitía `get` a cualquier usuario autenticado.
+- Solución: Se restringió el `get` para que solo permita leer si el terminal pertenece a la empresa del usuario (o si el recurso aún no existe, para permitir la inicialización de nuevas cajas).
+
+4. ESCALADA DE PRIVILEGIOS DEL DUEÑO (El "Gran Truco")
+- Problema: Un usuario con rol `owner` podía actualizar el documento de su propia empresa sin restricciones en campos críticos. Podía cambiarse a un plan "ilimitado", darse terminales infinitos o activar el "Modo Playground" sin pagar.
+- Solución: Se bloqueó la modificación de campos críticos (`plan`, `subscriptionStatus`, `paymentStatus`, `maxTerminals`, `isDemoCompany`, `expirationDate`) para el rol `owner`. Solo el `master` puede alterar estos valores.
+
+5. ESCALADA DE PRIVILEGIOS DE EMPLEADOS (El "Ascenso Mágico")
+- Problema: Los usuarios podían actualizar su propio perfil y cambiar su campo `role` (ej. un cajero volviéndose dueño). Además, los administradores podían crear usuarios con roles superiores al suyo.
+- Solución: 
+  - Al actualizar su propio perfil, el usuario no puede modificar su `role` ni su `companyId`.
+  - Se implementó una jerarquía estricta: Owners solo pueden crear/editar Admins y Cashiers. Admins solo pueden crear/editar Cashiers.
+
+6. MANIPULACIÓN DE CIERRES DE CAJA (La "Caja Cuadrada a la Fuerza")
+- Problema: Los cajeros podían modificar cualquier campo de una caja registradora, incluso después de cerrada, alterando el monto inicial o el monto esperado para ocultar robos o descuadres.
+- Solución: Se restringió la actualización para los cajeros. Solo pueden modificar cajas que estén con `status == 'open'`, y tienen estrictamente prohibido alterar el `initialAmount`, el `openedAt` y el `cashierId`.
+
+7. INYECCIÓN XSS (El "Caballo de Troya")
+- Problema: Los campos de texto libre (nombres de clientes, notas) permitían ingresar etiquetas HTML/JavaScript (`<script>`). Un atacante podía inyectar código malicioso que se ejecutaría en el navegador del dueño al ver los reportes.
+- Solución: Se implementó una validación Regex (`!data.matches(".*<script>.*")`) en los campos `customerName`, `name` (de clientes) y `notes` para bloquear cualquier intento de inyección de scripts.
+
+8. DESBORDAMIENTO MATEMÁTICO (El "Matemático Malvado" y DoS)
+- Problema: Los campos numéricos (cantidades, precios, totales) no tenían límites máximos lógicos. Un atacante podía enviar ventas por trillones de dólares, rompiendo los gráficos, o enviar textos de 2MB en las notas para agotar la cuota de Firebase (Ataque DoS).
+- Solución: Se establecieron límites estrictos:
+  - Cantidad máxima por ítem: 10,000.
+  - Precio máximo por ítem: $100,000,000.
+  - Total máximo por venta: $1,000,000,000.
+  - Límite de caracteres en notas: 1000 caracteres máximo.
+
+9. CONTAMINACIÓN DE ESQUEMA (NoSQL Injection)
+- Problema: Las reglas exigían que los documentos tuvieran ciertos campos obligatorios (`hasAll`), pero no prohibían la inyección de campos adicionales no deseados. Un atacante podía inyectar decenas de campos basura en productos o ventas para aumentar los costos de almacenamiento o romper la lógica del frontend.
+- Solución: Se implementó la regla estricta `hasOnly` en las colecciones principales (Productos, Ventas, Usuarios, Empresas, Clientes). Ahora Firebase rechaza cualquier documento que contenga campos que no estén explícitamente definidos en el esquema del sistema.

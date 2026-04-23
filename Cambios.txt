@@ -1,0 +1,32 @@
+Registro de Cambios Menores y Ajustes de UI
+===========================================
+
+Cambio #1: Nombres legibles en lugar de IDs de Firebase
+- Descripción: En la tabla de Usuarios, se reemplazó la visualización de los IDs alfanuméricos de Firebase (`companyId` y `branchId`) por los nombres reales de la Empresa y la Sucursal correspondientes.
+
+Cambio #2: Iconografía para Roles y Sucursales
+- Descripción: Se añadieron iconos visuales (Lucide React) en la tabla de usuarios para identificar rápidamente los roles (Escudo para Master, Edificio para Dueño, Usuario para Admin/Cajero) y un pin de mapa para indicar la sucursal asignada.
+
+Cambio #3: Deshabilitar manejo de USD temporalmente
+- Descripción: Se ocultó/deshabilitó temporalmente la lógica y los selectores de moneda extranjera (Dólares) en la interfaz a petición del usuario, para simplificar el MVP.
+
+Cambio #4: Idioma de comunicación
+- Descripción: Se ajustó el comportamiento del asistente para que todas las explicaciones y respuestas sean estrictamente en español, manteniendo el código fuente y las variables en inglés por convención de desarrollo.
+
+Cambio #5: Nombre por defecto "Casa Matriz"
+- Descripción: Se configuró el sistema para que, al crear una nueva empresa, la primera sucursal generada automáticamente reciba el nombre amigable de "Casa Matriz" en lugar de un nombre genérico.
+
+Cambio #6: Selectores de sucursal en vistas principales
+- Descripción: Se añadieron menús desplegables (dropdowns) en la parte superior de las vistas de Inventario, Ventas y Órdenes de Compra para que los Dueños/Masters puedan filtrar visualmente la información por local.
+
+Cambio #7: Formato de ID para Órdenes de Compra
+- Descripción: Se cambió el ID autogenerado de Firebase (alfanumérico aleatorio) por un formato más legible basado en la fecha y hora de creación (ej. `OC-20260413175722`). Esto facilita la búsqueda y referencia de las órdenes.
+
+Cambio #8: Paginación en Historial de Ventas
+- Descripción: Se implementó una paginación de 10 elementos por página en el Historial de Ventas para evitar el scroll infinito y mejorar el rendimiento visual de la aplicación.
+
+Cambio #9: Formato de Exportación CSV
+- Descripción: Se modificó el delimitador de exportación de CSV de `,` a `;` y se añadió el BOM UTF-8 para garantizar la compatibilidad nativa con Microsoft Excel en español.
+
+Cambio #10: Numeración Personalizable de Órdenes de Compra
+- Descripción: Al crear una nueva Orden de Compra, ahora se muestra un campo "Nº de Orden" editable. El sistema sugiere automáticamente el siguiente número correlativo disponible, pero el usuario puede sobreescribirlo libremente para adaptarlo a la numeración de su proveedor o sistema contable.

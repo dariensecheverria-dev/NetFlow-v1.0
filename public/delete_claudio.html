@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Eliminar Claudio</title>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, deleteUser } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js';
+    import { getFirestore, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      "projectId": "gen-lang-client-0396237048",
+      "appId": "1:64291716872:web:aa2bdef01123197e6cb6bd",
+      "apiKey": "AIzaSyClLY5K5hnSCuNIDQJCgJYMgMV1vLx7GtA",
+      "authDomain": "gen-lang-client-0396237048.firebaseapp.com"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    async function run() {
+      try {
+        const cred = await signInWithEmailAndPassword(auth, 'claudio.caffi@net-ce.cl', 'caffi123');
+        const user = cred.user;
+        
+        try {
+            await deleteDoc(doc(db, 'users', user.uid));
+        } catch (e) {
+            console.log("El documento en firestore ya estaba borrado o no existia.");
+        }
+
+        await deleteUser(user);
+        
+        document.body.innerHTML += "<h2 style='color: green;'>¡Claudio eliminado exitosamente! Ya puedes volver a la app y crearlo.</h2>";
+      } catch (e) {
+        if (e.code === 'auth/invalid-credential' || e.code === 'auth/user-not-found') {
+             document.body.innerHTML += `<h2 style='color: green;'>Parece que el usuario ya estaba eliminado. Intenta crearlo en la app.</h2>`;
+        } else {
+             document.body.innerHTML += `<h2 style='color: red;'>Error: ${e.message}</h2>`;
+        }
+      }
+    }
+    run();
+  </script>
+</head>
+<body style="font-family: sans-serif; padding: 40px; text-align: center;">
+  <h1>Borrando cuenta atascada...</h1>
+</body>
+</html>

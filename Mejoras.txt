@@ -1,0 +1,70 @@
+Registro de Mejoras y Nuevas Funcionalidades
+=============================================
+
+Mejora #1: Arquitectura Multi-Sucursal (Base)
+- Descripción: Se rediseñó la estructura de datos para soportar múltiples sucursales por empresa. Se creó la entidad `Branch` y se actualizó el modelo de datos para que productos, ventas, cajas, movimientos y órdenes de compra puedan asociarse a una sucursal específica.
+- Impacto: Permite a las empresas escalar y administrar múltiples locales físicos bajo una misma cuenta.
+
+Mejora #2: Gestión de Límites por Empresa (Planes)
+- Descripción: Se agregaron los campos `maxBranches` (límite de sucursales) y `maxTerminals` (límite de equipos) a la configuración de cada empresa. El Super Admin (Master) ahora puede definir estos límites al crear o editar una empresa.
+- Impacto: Sienta las bases para un modelo de negocio SaaS con diferentes planes de precios (ej. Plan Básico: 1 sucursal, 1 equipo; Plan Pro: ilimitado).
+
+Mejora #3: Panel de Control de Sucursales para Dueños
+- Descripción: Se agregó una pestaña "Mis Sucursales" en la vista de Configuración para el rol Dueño. Toda empresa nueva nace con una "Casa Matriz" por defecto. El dueño puede crear nuevas sucursales (respetando su límite) y administrarlas.
+- Impacto: Autonomía para el dueño de la empresa en la gestión de sus locales físicos.
+
+Mejora #4: Asignación de Usuarios a Sucursales
+- Descripción: Al crear o editar usuarios (Cajeros, Administradores), ahora es obligatorio asignarles una sucursal. Los roles globales (Dueño, Master) quedan exentos de esta restricción.
+- Impacto: Seguridad y segregación de datos. Un cajero de la "Sucursal Norte" solo verá y operará con los datos de esa sucursal.
+
+Mejora #5: Asignación de Equipos (Terminales) a Sucursales
+- Descripción: En la vista de "Equipos Autorizados", el dueño ahora puede asignar cada computador/dispositivo registrado a una sucursal específica mediante un selector.
+- Impacto: Permite que el sistema sepa físicamente dónde se está realizando una venta, independientemente de quién esté usando el equipo.
+
+Mejora #6: Filtrado Inteligente de Datos por Rol
+- Descripción: Se actualizó el `AppContext` para que todas las consultas a la base de datos (Inventario, Ventas, Cajas) se filtren automáticamente por el `branchId` del usuario si este tiene un rol local. Los dueños y masters mantienen una visión global.
+- Impacto: Privacidad de datos entre sucursales y una interfaz más limpia para los empleados locales.
+
+Mejora #7: Trazabilidad de Ventas y Cajas por Terminal
+- Descripción: El Punto de Venta (POS) ahora hereda automáticamente la sucursal del equipo (Terminal) que se está utilizando. Además, las ventas se vinculan directamente al ID de la caja abierta (`registerId`).
+- Impacto: Cuadraturas de caja 100% exactas y reportes de ventas fidedignos por ubicación física, incluso si el dueño opera la caja.
+
+Mejora #8: Interfaz de Uso de Licencia en Equipos
+- Descripción: Se agregó una barra de progreso visual en la vista de Equipos que muestra cuántos terminales están en uso versus el límite máximo permitido (`maxTerminals`).
+- Impacto: Transparencia para el cliente sobre el uso de su plan y alertas claras cuando necesitan mejorar su suscripción.
+
+Mejora #9: Mensajes de Error Amigables en Autenticación
+- Descripción: Se reemplazaron los errores genéricos de Firebase por mensajes claros en español al crear usuarios (ej. "El correo ya está registrado", "La contraseña es muy débil").
+- Impacto: Mejor experiencia de usuario (UX) y menor frustración al administrar el personal.
+
+Mejora #10: Asignación de Sucursal en Órdenes de Compra
+- Descripción: Al crear una nueva Orden de Compra, los roles globales (Dueño/Master) ahora deben seleccionar obligatoriamente a qué sucursal va destinado el pedido. Para los administradores y cajeros, se asigna automáticamente a su sucursal actual.
+- Impacto: Permite llevar un control exacto de hacia dónde se dirige el inventario comprado y evita que las órdenes queden "huérfanas" en el sistema multi-sucursal.
+
+Mejora #11: Rediseño del Historial de Ventas y Filtros Avanzados
+- Descripción: Se cambió la lista plana de ventas por una tabla moderna y paginada con filas expandibles para ver el detalle de artículos y pagos. Se agregaron tarjetas de resumen (Ingresos Totales, Ventas, Ticket Promedio) y filtros avanzados por Sucursal, Cajero y Rango de Fechas.
+- Impacto: Facilita enormemente el análisis de ventas para el dueño, permitiendo auditar el rendimiento por local, empleado y periodo de tiempo sin abrumarse con una lista interminable.
+
+Mejora #12: Exportación Inteligente de CSV (Excel-Friendly)
+- Descripción: Se mejoró la exportación del Historial de Ventas. Ahora utiliza punto y coma (`;`) como separador y codificación UTF-8 con BOM, lo que permite que Excel en español lo abra automáticamente en columnas ordenadas y lea correctamente los tildes. Además, incluye el nombre de la sucursal y del cajero.
+- Impacto: Ahorra tiempo en contabilidad y análisis externo, entregando un archivo listo para usar sin necesidad de conversiones manuales de texto a columnas.
+
+Mejora #13: Retiro de Caja Chica (Petty Cash)
+- Descripción: Se añadió un botón de "Retiro Caja Chica" en el Punto de Venta (POS). Permite a los cajeros registrar salidas de efectivo rápidas (ej. compras menores, pagos de flete) sin cerrar la caja. Cada retiro queda vinculado a la caja abierta y requiere un monto y un motivo obligatorio.
+- Impacto: Mejora el control del flujo de efectivo durante el turno y evita descuadres al final del día por gastos menores no registrados.
+
+Mejora #14: Filtro de Sucursal en Punto de Venta (Dueño)
+- Descripción: Se agregó un selector de sucursal en la pantalla de Punto de Venta (POS) exclusivo para el Dueño y Master. Permite filtrar rápidamente los productos por sucursal para evitar confusiones en empresas con múltiples locales.
+- Impacto: Mejora la experiencia de gestión para dueños que operan o supervisan ventas en distintas ubicaciones desde un mismo dispositivo.
+
+Mejora #15: Gestión de Equipos y Botón de Pánico (Cierre Remoto)
+- Descripción: Se mejoró el panel de "Equipos Autorizados" en Configuración. Ahora los equipos se auto-nombran según el navegador y sistema operativo (ej. "Chrome en Windows"). Se añadió la opción de renombrar equipos, ver su estado en tiempo real (Caja Abierta/Cerrada, usuario y hora) y un "Botón de Pánico" que permite al dueño forzar el cierre remoto de una caja abierta en otro dispositivo.
+- Impacto: Otorga control total sobre los dispositivos conectados, facilitando la liberación de cupos y la auditoría de cajas que quedaron abiertas por error o en ventanas de incógnito.
+
+Mejora #16: Atajos de Teclado Tácticos en POS (Modo "Tanque")
+- Descripción: Se implementó un "Global Event Interceptor" y herramientas de "Focus Trap" para controlar la pantalla de ventas de forma fluida exclusivamente con teclado, asemejándose a la velocidad de sistemas POS tradicionales (ej. Eleventa). Atajos: [F8] Pago Efectivo, [F4]/[Esc] Cancelar Venta, [F2] Fiado, [F10] Búsqueda manual, flechas direccionales [↑ ↓] para seleccionar en el carrito, y [+] [-] [Suprimir] para editar/borrar rápido.
+- Impacto: Permite a los cajeros procesar ventas a hiper-velocidad "a ciegas", erradicando la dependencia del ratón.
+
+Mejora #17: Blindaje de Escáner (Láser) por Sucursal
+- Descripción: Se modificó la regla global de captura de código de barras para que respete estrictamente los muros entre sucursales. El escáner ahora valida en milisegundos si el producto escaneado pertenece a la sucursal seleccionada actualmente en pantalla.
+- Impacto: Previene que productos de otra sucursal se introduzcan a la caja por accidente en configuraciones multi-local.

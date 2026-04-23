@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-container-lowest: #ffffff;
+  --color-background: #fbf8ff;
+  --color-primary-fixed: #dde1ff;
+  --color-surface-dim: #dad9e3;
+  --color-surface: #fbf8ff;
+  --color-outline: #757684;
+  --color-on-tertiary-fixed-variant: #005236;
+  --color-on-tertiary-container: #3fd298;
+  --color-on-secondary: #ffffff;
+  --color-on-error-container: #93000a;
+  --color-secondary-fixed-dim: #b7c8e1;
+  --color-error: #ba1a1a;
+  --color-on-secondary-fixed-variant: #38485d;
+  --color-on-primary: #ffffff;
+  --color-on-secondary-fixed: #0b1c30;
+  --color-inverse-on-surface: #f1f0fa;
+  --color-on-secondary-container: #54647a;
+  --color-surface-container: #eeedf7;
+  --color-on-background: #1a1b22;
+  --color-surface-container-high: #e8e7f1;
+  --color-primary: #00288e;
+  --color-surface-container-highest: #e3e1eb;
+  --color-on-primary-fixed-variant: #173bab;
+  --color-on-primary-container: #a8b8ff;
+  --color-secondary: #505f76;
+  --color-primary-fixed-dim: #b8c4ff;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-fixed-dim: #4edea3;
+  --color-secondary-container: #d0e1fb;
+  --color-tertiary-fixed: #6ffbbe;
+  --color-tertiary: #003d27;
+  --color-on-surface-variant: #444653;
+  --color-primary-container: #1e40af;
+  --color-on-tertiary-fixed: #002113;
+  --color-tertiary-container: #00563a;
+  --color-inverse-primary: #b8c4ff;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-surface-bright: #fbf8ff;
+  --color-surface-variant: #e3e1eb;
+  --color-surface-tint: #3755c3;
+  --color-secondary-fixed: #d3e4fe;
+  --color-surface-container-low: #f4f2fc;
+  --color-outline-variant: #c4c5d5;
+  --color-on-surface: #1a1b22;
+  --color-on-primary-fixed: #001453;
+  --color-inverse-surface: #2f3037;
+
+  --font-headline: "Manrope", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-label: "Inter", sans-serif;
+}
+
+@layer base {
+  .dark {
+    --color-surface-container-lowest: #0f0f13;
+    --color-background: #111118;
+    --color-primary-fixed: #dde1ff;
+    --color-surface-dim: #111118;
+    --color-surface: #111118;
+    --color-outline: #8f9099;
+    --color-on-tertiary-fixed-variant: #005236;
+    --color-on-tertiary-container: #6ffbbe;
+    --color-on-secondary: #223145;
+    --color-on-error-container: #ffdad6;
+    --color-secondary-fixed-dim: #b7c8e1;
+    --color-error: #ffb4ab;
+    --color-on-secondary-fixed-variant: #38485d;
+    --color-on-primary: #001453;
+    --color-on-secondary-fixed: #0b1c30;
+    --color-inverse-on-surface: #1a1b22;
+    --color-on-secondary-container: #d0e1fb;
+    --color-surface-container: #1e1e25;
+    --color-on-background: #e3e1eb;
+    --color-surface-container-high: #282930;
+    --color-primary: #b8c4ff;
+    --color-surface-container-highest: #33343b;
+    --color-on-primary-fixed-variant: #173bab;
+    --color-on-primary-container: #001453;
+    --color-secondary: #b7c8e1;
+    --color-primary-fixed-dim: #b8c4ff;
+    --color-on-tertiary: #003824;
+    --color-tertiary-fixed-dim: #4edea3;
+    --color-secondary-container: #38485d;
+    --color-tertiary-fixed: #6ffbbe;
+    --color-tertiary: #4edea3;
+    --color-on-surface-variant: #c4c5d5;
+    --color-primary-container: #173bab;
+    --color-on-tertiary-fixed: #002113;
+    --color-tertiary-container: #005236;
+    --color-inverse-primary: #3755c3;
+    --color-on-error: #690005;
+    --color-error-container: #93000a;
+    --color-surface-bright: #393940;
+    --color-surface-variant: #444653;
+    --color-surface-tint: #b8c4ff;
+    --color-secondary-fixed: #d3e4fe;
+    --color-surface-container-low: #1a1b22;
+    --color-outline-variant: #444653;
+    --color-on-surface: #e3e1eb;
+    --color-on-primary-fixed: #001453;
+    --color-inverse-surface: #e3e1eb;
+  }
+
+  body {
+    @apply bg-background text-on-background font-body antialiased transition-colors duration-200;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-headline;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

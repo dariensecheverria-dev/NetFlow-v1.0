@@ -1,0 +1,56 @@
+Roadmap y Notas Futuras
+=======================
+
+--------------------------------------------------------
+MATRIZ DE PRIORIDADES (Impacto vs Dificultad para DEMO)
+--------------------------------------------------------
+
+🔥 GRUPO 1: ALTO IMPACTO / BAJA DIFICULTAD (Victorias Rápidas para la Demo)
+Estas funciones deslumbran al cliente en la demostración y son técnicamente "fáciles" de implementar ahora:
+1. [COMPLETADO] Atajos de Confort (UX): Teclas "+" y "-" y Multiplicador (`*`). Rapidez en caja.
+2. [COMPLETADO] Venta Rápida (Producto Genérico F5): Vender sin registrar. Salva filas largas.
+3. Personalización de Ticket: Que el cliente vea el nombre de su negocio y logo en la boleta PDF.
+4. [COMPLETADO] Descuentos Directos: Descuentos % o fijos en caja (Crítico comercialmente).
+5. [COMPLETADO] Escáner de Código de Barras por Cámara: El "Efecto Wow" para clientes sin hardware, usando la cámara de su celular/tablet.
+
+🚀 GRUPO 2: ALTO IMPACTO / ALTA DIFICULTAD (Cimientos del Negocio)
+Esenciales para vender planes más caros y escalar a mediano plazo:
+1. Logística Inversa y Devoluciones: Devolver ventas, reingresar stock y revertir cálculos FIFO. Legalmente necesario.
+2. Combos y Promociones Dinámicas (Escalas): Promos "Lleve 3 pague 2" o combos que descuenten múltiples ingredientes.
+3. Operación Offline Plena y Sincronización: Capacidad de cobrar sin internet (Súper importante en zonas remotas de Chile).
+4. Integración SII y Ticket Legal (El Gran Hito Mágico): Emitir boleta electrónica validada.
+
+⏳ GRUPO 3: IMPACTO MEDIO / DIFICULTAD VARIABLE (Mejoras y Auditoría)
+Para dueños organizados y tiendas grandes (hacer después de asegurar los Grupos 1 y 2):
+1. Configuración de Impuestos Especiales (IEPS, ILA).
+2. Reporte de Cierre por Email Automático.
+3. Auto-Ajuste de Caja por diferencias.
+4. Control de Inventario tipo "Kardex" / Ajustes con Motivo (bloquear edición manual).
+5. Granel Avanzado (Báscula y visuales para peso).
+
+--------------------------------------------------------
+PLAN GENERAL DE DESARROLLO ARQUITECTÓNICO
+--------------------------------------------------------
+
+FASE 1: INFRAESTRUCTURA SAAS Y ESCALABILIDAD
+- Monetización y Pagos (Stripe/MercadoPago).
+- Portal de Facturación para el Owner y Bloqueos por no pago.
+
+FASE 2: OPERACIÓN RESILIENTE (Firebase Offline)
+- Habilitar persistencia local y sincronización diferida para cortes de internet.
+
+FASE 3: LEGAL Y CUMPLIMIENTO (Suscripción Premium)
+- API del Servicio de Impuestos Internos (SII).
+- Firma Digital y Emisión de Pdfs DTE.
+
+FASE 4: MIGRACIÓN E INDEPENDENCIA TÉCNICA (Supabase)
+- Salto de Firebase (NoSQL) a Supabase (PostgreSQL VPS). Bajar costos por lecturas masivas.
+
+--------------------------------------------------------
+DETALLE: COMPROMISOS ADQUIRIDOS (Por Analizar / En Progreso)
+--------------------------------------------------------
+- Evaluar Generador Automático de SKUs (BEB-001).
+- Optimización "Anti-Costos" de BD: Rollups nocturnos y caché reactivo para ahorrar en la capa gratuita (50k lecturas).
+- Monedas/Billetes ocultables en Cashmanagement.
+
+*(Nota: FIFO, Separación SKU/EAN, Modo Playground, e Informes de Ganancias Netas ya fueron COMPELTADOS en fases previas).*

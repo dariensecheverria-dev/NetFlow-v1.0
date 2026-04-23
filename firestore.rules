@@ -1,0 +1,459 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Cache user data to avoid multiple get() calls
+    function getUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isMaster() {
+      return isAuthenticated() && (
+        request.auth.token.email == "dariensecheverria@gmail.com" ||
+        request.auth.token.email == "claudio.caffi@net-ce.cl" ||
+        (hasUserDoc() && getUser().get('role', '') == 'master')
+      );
+    }
+
+    function isOwner() {
+      return isAuthenticated() && hasUserDoc() && getUser().get('role', '') == 'owner';
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && hasUserDoc() && (
+        getUser().get('role', '') == 'admin' || 
+        getUser().get('role', '') == 'owner' || 
+        getUser().get('role', '') == 'master'
+      );
+    }
+
+    function isCashier() {
+      return isAuthenticated() && hasUserDoc() && getUser().get('role', '') == 'cashier';
+    }
+
+    // VULNERABILITY FIX: Strict company isolation
+    function isDocInCompany(data) {
+      return isAuthenticated() && hasUserDoc() && 
+             data != null && data.get('companyId', '') != '' && 
+             data.get('companyId', '') == getUser().get('companyId', 'x_x');
+    }
+
+    function isOwnerOfDoc(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidCompany(data) {
+      return data.keys().hasAll(['name']) &&
+             data.keys().hasOnly(['name', 'subscriptionStatus', 'createdAt', 'adminPin', 'maxTerminals', 'maxBranches', 'rut', 'businessName', 'commercialBusiness', 'address', 'ownerName', 'phone', 'billingEmail', 'plan', 'expirationDate', 'paymentStatus', 'notes', 'isDemoCompany', 'logoUrl', 'ticketFooter']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('subscriptionStatus' in data) || data.subscriptionStatus in ['active', 'inactive', 'trial']) &&
+             (!('createdAt' in data) || isValidDateString(data.createdAt)) &&
+             (!('adminPin' in data) || data.adminPin == null || (data.adminPin is string && data.adminPin.size() >= 4)) &&
+             (!('maxTerminals' in data) || data.maxTerminals is number) &&
+             (!('maxBranches' in data) || data.maxBranches is number) &&
+             (!('rut' in data) || data.rut is string) &&
+             (!('businessName' in data) || data.businessName is string) &&
+             (!('commercialBusiness' in data) || data.commercialBusiness is string) &&
+             (!('address' in data) || data.address is string) &&
+             (!('ownerName' in data) || data.ownerName is string) &&
+             (!('phone' in data) || data.phone is string) &&
+             (!('billingEmail' in data) || data.billingEmail is string) &&
+             (!('plan' in data) || data.plan in ['trial', 'emprendedor', 'negocio', 'ilimitado']) &&
+             (!('expirationDate' in data) || data.expirationDate is string) &&
+             (!('paymentStatus' in data) || data.paymentStatus in ['up_to_date', 'pending', 'overdue']) &&
+             (!('notes' in data) || data.notes is string) &&
+             (!('isDemoCompany' in data) || data.isDemoCompany is bool) &&
+             (!('logoUrl' in data) || data.logoUrl is string) &&
+             (!('ticketFooter' in data) || data.ticketFooter is string);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role']) &&
+             data.keys().hasOnly(['uid', 'name', 'email', 'role', 'isActive', 'companyId', 'username', 'requiresPasswordChange', 'branchId']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['master', 'owner', 'admin', 'cashier'] &&
+             (!('isActive' in data) || data.isActive is bool) &&
+             (!('companyId' in data) || data.companyId is string) &&
+             (!('username' in data) || data.username is string) &&
+             (!('requiresPasswordChange' in data) || data.requiresPasswordChange is bool) &&
+             (!('branchId' in data) || data.branchId is string);
+    }
+
+    function isValidProduct(data) {
+      // VULNERABILITY FIX: companyId is now mandatory
+      return data.keys().hasAll(['name', 'price', 'stock', 'companyId']) &&
+             data.keys().hasOnly(['name', 'price', 'stock', 'companyId', 'sku', 'barcode', 'cost', 'category', 'createdAt', 'isVariablePrice', 'branchId', 'supplierIds', 'minStock', 'batches']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.companyId is string &&
+             (!('sku' in data) || data.sku is string) &&
+             (!('barcode' in data) || data.barcode is string) &&
+             (data.price is number || data.price is string) &&
+             (!('cost' in data) || data.cost is number || data.cost is string) &&
+             (data.stock is number || data.stock is string) &&
+             (!('minStock' in data) || data.minStock is number || data.minStock is string) &&
+             (!('category' in data) || data.category is string) &&
+             (!('createdAt' in data) || isValidDateString(data.createdAt)) &&
+             (!('isVariablePrice' in data) || data.isVariablePrice is bool) &&
+             (!('branchId' in data) || data.branchId is string) &&
+             (!('supplierIds' in data) || data.supplierIds is list) &&
+             (!('batches' in data) || data.batches is list);
+    }
+
+    function isValidSupplier(data) {
+      // VULNERABILITY FIX: companyId is now mandatory
+      return data.keys().hasAll(['name', 'companyId', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.companyId is string &&
+             (!('contact' in data) || (data.contact is string && data.contact.size() < 100)) &&
+             (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20)) &&
+             (!('address' in data) || (data.address is string && data.address.size() < 200)) &&
+             (!('metrics' in data) || data.metrics is map);
+    }
+
+    function isValidSaleItem(item) {
+      return item.keys().hasAll(['productId', 'name', 'quantity', 'price']) &&
+             item.keys().hasOnly(['productId', 'name', 'quantity', 'price', 'subtotal', 'discount', 'discountType', 'cost']) &&
+             item.productId is string &&
+             item.name is string && item.name.size() > 0 && item.name.size() < 100 &&
+             // VULNERABILITY FIX: Prevent negative quantities and extreme numbers
+             item.quantity is number && item.quantity > 0 && item.quantity < 10000 &&
+             item.price is number && item.price >= 0 && item.price < 100000000 &&
+             (!('subtotal' in item) || (item.subtotal is number && item.subtotal >= 0)) &&
+             (!('cost' in item) || (item.cost is number && item.cost >= 0)) &&
+             (!('discount' in item) || (item.discount is number && item.discount >= 0)) &&
+             (!('discountType' in item) || item.discountType in ['percentage', 'fixed']);
+    }
+
+    function isValidSale(data) {
+      // VULNERABILITY FIX: companyId is now mandatory
+      return data.keys().hasAll(['date', 'items', 'total', 'paymentMethod', 'cashierId', 'companyId']) &&
+             data.keys().hasOnly(['date', 'items', 'total', 'paymentMethod', 'cashierId', 'companyId', 'customerName', 'customerId', 'branchId', 'multiPayments', 'registerId', 'receivedAmount', 'changeAmount', 'subtotal', 'totalDiscount', 'globalDiscountType', 'cashierName']) &&
+             isValidDateString(data.date) &&
+             data.companyId is string &&
+             data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+             // VULNERABILITY FIX: Prevent extreme totals
+             data.total is number && data.total >= 0 && data.total < 1000000000 &&
+             data.paymentMethod in ['cash', 'card', 'transfer', 'fiado', 'multipago'] &&
+             data.cashierId is string &&
+             // VULNERABILITY FIX: Prevent XSS in customer names and notes
+             (!('customerName' in data) || (data.customerName is string && data.customerName.size() < 100 && !data.customerName.matches(".*<script>.*"))) &&
+             (!('cashierName' in data) || (data.cashierName is string && data.cashierName.size() < 100)) &&
+             (!('customerId' in data) || data.customerId is string) &&
+             (!('branchId' in data) || data.branchId is string) &&
+             (!('registerId' in data) || data.registerId is string) &&
+             (!('receivedAmount' in data) || data.receivedAmount is number) &&
+             (!('changeAmount' in data) || data.changeAmount is number) &&
+             (!('subtotal' in data) || data.subtotal is number) &&
+             (!('totalDiscount' in data) || data.totalDiscount is number) &&
+             (!('globalDiscountType' in data) || data.globalDiscountType in ['percentage', 'fixed']) &&
+             (!('multiPayments' in data) || (data.multiPayments is list && data.multiPayments.size() <= 5));
+    }
+
+    function isValidPurchaseOrder(data) {
+      // VULNERABILITY FIX: companyId is now mandatory
+      return data.keys().hasAll(['date', 'items', 'total', 'status', 'companyId']) &&
+             isValidDateString(data.date) &&
+             data.companyId is string &&
+             (!('supplier' in data) || (data.supplier is string && data.supplier.size() < 100)) &&
+             (!('supplierId' in data) || data.supplierId is string) &&
+             data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+             data.total is number && data.total >= 0 &&
+             data.status in ['pending', 'completed', 'cancelled'] &&
+             (!('branchId' in data) || data.branchId is string);
+    }
+
+    function isValidTerminal(data) {
+      return data.keys().hasAll(['name', 'companyId']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.companyId is string &&
+             (!('lastRegisterId' in data) || data.lastRegisterId is string) &&
+             (!('branchId' in data) || data.branchId is string) &&
+             (!('status' in data) || data.status in ['online', 'offline']);
+    }
+
+    function isValidCashRegister(data) {
+      return data.keys().hasAll(['cashierId', 'openedAt', 'initialAmount', 'status', 'companyId']) &&
+             data.cashierId is string &&
+             isValidDateString(data.openedAt) &&
+             data.initialAmount is number &&
+             data.status in ['open', 'closed'] &&
+             data.companyId is string &&
+             (!('terminalId' in data) || data.terminalId is string) &&
+             (!('branchId' in data) || data.branchId is string) &&
+             (!('closedAt' in data) || isValidDateString(data.closedAt)) &&
+             (!('expectedAmount' in data) || data.expectedAmount is number) &&
+             (!('actualAmount' in data) || data.actualAmount is number) &&
+             (!('difference' in data) || data.difference is number) &&
+             (!('differenceReason' in data) || data.differenceReason is string) &&
+             (!('differenceObservation' in data) || data.differenceObservation is string) &&
+             (!('openingObservation' in data) || data.openingObservation is string) &&
+             (!('previousRegisterId' in data) || data.previousRegisterId is string) &&
+             (!('totals' in data) || data.totals is map);
+    }
+
+    function isValidCashMovement(data) {
+      return data.keys().hasAll(['registerId', 'type', 'amount', 'reason', 'date', 'companyId']) &&
+             data.registerId is string &&
+             data.type in ['in', 'out'] &&
+             data.amount is number && data.amount >= 0 &&
+             data.reason is string && data.reason.size() > 0 && data.reason.size() < 500 &&
+             isValidDateString(data.date) &&
+             data.companyId is string &&
+             (!('branchId' in data) || data.branchId is string);
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll(['name', 'companyId', 'isActive', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.companyId is string &&
+             data.isActive is bool &&
+             isValidDateString(data.createdAt) &&
+             (!('address' in data) || data.address is string) &&
+             (!('phone' in data) || data.phone is string);
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'companyId', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'companyId', 'createdAt', 'rut', 'email', 'phone', 'address', 'notes', 'creditLimit', 'currentBalance']) &&
+             // VULNERABILITY FIX: Prevent XSS in customer names
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 && !data.name.matches(".*<script>.*") &&
+             data.companyId is string &&
+             isValidDateString(data.createdAt) &&
+             (!('rut' in data) || data.rut is string) &&
+             (!('email' in data) || data.email == '' || isValidEmail(data.email)) &&
+             (!('phone' in data) || data.phone is string) &&
+             (!('address' in data) || data.address is string) &&
+             // VULNERABILITY FIX: Prevent XSS in notes and limit size to prevent DoS
+             (!('notes' in data) || (data.notes is string && data.notes.size() < 1000 && !data.notes.matches(".*<script>.*"))) &&
+             (!('creditLimit' in data) || (data.creditLimit is number && data.creditLimit >= 0 && data.creditLimit < 1000000000)) &&
+             (!('currentBalance' in data) || (data.currentBalance is number && data.currentBalance >= 0 && data.currentBalance < 1000000000));
+    }
+
+    function isValidDebtPayment(data) {
+      return data.keys().hasAll(['customerId', 'amount', 'date', 'paymentMethod', 'companyId', 'cashierId']) &&
+             data.customerId is string &&
+             // VULNERABILITY FIX: Prevent negative or extreme payments
+             data.amount is number && data.amount > 0 && data.amount < 1000000000 &&
+             isValidDateString(data.date) &&
+             data.paymentMethod in ['cash', 'card', 'transfer'] &&
+             data.companyId is string &&
+             data.cashierId is string &&
+             // VULNERABILITY FIX: Prevent XSS in notes
+             (!('notes' in data) || (data.notes is string && data.notes.size() < 500 && !data.notes.matches(".*<script>.*"))) &&
+             (!('registerId' in data) || data.registerId is string) &&
+             (!('branchId' in data) || data.branchId is string);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /_connection_test_/{docId} {
+      allow read: if true;
+    }
+
+    match /branches/{branchId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidBranch(request.resource.data) && (isMaster() || (isOwner() && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidBranch(request.resource.data) && (isMaster() || (isOwner() && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+
+    match /companies/{companyId} {
+      // VULNERABILITY FIX: Solo Master o usuarios de la empresa pueden leer
+      allow read: if isAuthenticated() && (isMaster() || (hasUserDoc() && getUser().get('companyId', '') == companyId));
+      allow create: if isMaster() && isValidCompany(request.resource.data);
+      allow update: if isValidCompany(request.resource.data) && (
+        isMaster() || 
+        (isOwner() && getUser().get('companyId', '') == companyId && 
+         // VULNERABILITY FIX: Prevent owners from changing their subscription, limits, or playground mode safely
+         request.resource.data.get('plan', null) == resource.data.get('plan', null) &&
+         request.resource.data.get('subscriptionStatus', null) == resource.data.get('subscriptionStatus', null) &&
+         request.resource.data.get('paymentStatus', null) == resource.data.get('paymentStatus', null) &&
+         request.resource.data.get('maxTerminals', null) == resource.data.get('maxTerminals', null) &&
+         request.resource.data.get('maxBranches', null) == resource.data.get('maxBranches', null) &&
+         request.resource.data.get('isDemoCompany', null) == resource.data.get('isDemoCompany', null) &&
+         request.resource.data.get('expirationDate', null) == resource.data.get('expirationDate', null)
+        )
+      );
+      allow delete: if isMaster();
+    }
+
+    match /users/{userId} {
+      // VULNERABILITY FIX: Restringir lectura de usuarios
+      allow read: if isAuthenticated() && (
+        isOwnerOfDoc(userId) || 
+        (resource != null && resource.data.uid == request.auth.uid) ||
+        isMaster() || 
+        ((isOwner() || isAdmin()) && resource.data.companyId == getUser().companyId)
+      );
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (
+        isMaster() || 
+        // VULNERABILITY FIX: Owners can only create admins/cashiers. Admins can only create cashiers.
+        (isOwner() && request.resource.data.companyId == getUser().companyId && request.resource.data.role in ['admin', 'cashier']) ||
+        (isAdmin() && request.resource.data.companyId == getUser().companyId && request.resource.data.role == 'cashier')
+      );
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (
+        isMaster() || 
+        // VULNERABILITY FIX: Users updating themselves cannot change their role or company
+        (isOwnerOfDoc(userId) && 
+         request.resource.data.role == resource.data.role && 
+         request.resource.data.companyId == resource.data.companyId) ||
+        // VULNERABILITY FIX: Owners updating employees (cannot touch other owners/masters, cannot promote to owner/master)
+        (isOwner() && !isOwnerOfDoc(userId) && 
+         resource.data.companyId == getUser().get('companyId', '') && 
+         request.resource.data.companyId == getUser().get('companyId', '') && 
+         resource.data.role in ['admin', 'cashier'] && 
+         request.resource.data.role in ['admin', 'cashier']) ||
+        // VULNERABILITY FIX: Admins updating cashiers (cannot touch owners/admins, cannot promote)
+        (isAdmin() && !isOwnerOfDoc(userId) && 
+         resource.data.companyId == getUser().get('companyId', '') && 
+         request.resource.data.companyId == getUser().get('companyId', '') && 
+         resource.data.role == 'cashier' && 
+         request.resource.data.role == 'cashier')
+      );
+      allow delete: if (isMaster() || (isOwner() && resource.data.companyId == getUser().get('companyId', '') && resource.data.role in ['admin', 'cashier'])) && !isOwnerOfDoc(userId);
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && request.resource.data.keys().hasAll(['name', 'color', 'companyId']) && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(request.resource.data))
+      );
+      allow update: if isAuthenticated() && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data))
+      );
+      allow delete: if isAuthenticated() && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(resource.data))
+      );
+    }
+
+    match /products/{productId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data) && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(request.resource.data))
+      );
+      allow delete: if isMaster() || (isOwner() || isAdmin()) && isDocInCompany(resource.data);
+      allow update: if isAuthenticated() && isValidProduct(request.resource.data) && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)) ||
+        (
+          isCashier() &&
+          isDocInCompany(resource.data) &&
+          isDocInCompany(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+        )
+      );
+    }
+
+    function isLegacyDoc(data) {
+      return data != null && (data.get('companyId', '') == '' || data.get('companyId', '') == 'unknown');
+    }
+
+    match /sales/{saleId} {
+      allow read: if isMaster() || isDocInCompany(resource.data) || isLegacyDoc(resource.data);
+      allow create: if isAuthenticated() && isValidSale(request.resource.data) && (
+        isMaster() || 
+        ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data))
+      );
+      allow update: if isMaster() || ((isOwner() || isAdmin()) && isDocInCompany(resource.data));
+      allow delete: if isMaster() || (isOwner() && (isDocInCompany(resource.data) || isLegacyDoc(resource.data)));
+    }
+
+    match /purchaseOrders/{orderId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidPurchaseOrder(request.resource.data) && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(request.resource.data))
+      );
+      allow update: if isMaster() || ((isOwner() || isAdmin()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data));
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+    match /suppliers/{supplierId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidSupplier(request.resource.data) && (isMaster() || ((isOwner() || isAdmin()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidSupplier(request.resource.data) && (isMaster() || ((isOwner() || isAdmin()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+
+    match /terminals/{terminalId} {
+      // VULNERABILITY FIX: Restringir lectura de terminales
+      allow get: if isAuthenticated() && (resource == null || isDocInCompany(resource.data));
+      allow list: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidTerminal(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidTerminal(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+
+    match /cashRegisters/{registerId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidCashRegister(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidCashRegister(request.resource.data) && (
+        isMaster() || 
+        ((isOwner() || isAdmin()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)) ||
+        // VULNERABILITY FIX: Cashiers cannot modify closed registers, nor change initial amounts/times
+        (isCashier() && isDocInCompany(resource.data) && isDocInCompany(request.resource.data) &&
+         resource.data.status == 'open' &&
+         request.resource.data.initialAmount == resource.data.initialAmount &&
+         request.resource.data.openedAt == resource.data.openedAt &&
+         request.resource.data.cashierId == resource.data.cashierId
+        )
+      );
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+
+    match /cashMovements/{movementId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidCashMovement(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidCashMovement(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() && isDocInCompany(resource.data));
+    }
+
+    match /customers/{customerId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidCustomer(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidCustomer(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() || isAdmin()) && isDocInCompany(resource.data);
+    }
+
+    match /debtPayments/{paymentId} {
+      allow read: if isMaster() || isDocInCompany(resource.data);
+      allow create: if isAuthenticated() && isValidDebtPayment(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(request.resource.data)));
+      allow update: if isAuthenticated() && isValidDebtPayment(request.resource.data) && (isMaster() || ((isOwner() || isAdmin() || isCashier()) && isDocInCompany(resource.data) && isDocInCompany(request.resource.data)));
+      allow delete: if isMaster() || (isOwner() || isAdmin()) && isDocInCompany(resource.data);
+    }
+  }
+}

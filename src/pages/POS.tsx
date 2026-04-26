@@ -422,27 +422,35 @@ export const POS: React.FC = () => {
         showNotification('Debe ingresar un motivo si el monto inicial difiere del sugerido.', 'error');
         return;
       }
-      await openCashRegister(terminal.id, calculatedInitialAmount, lastRegister?.id, openingObservation);
-      showNotification('Caja abierta exitosamente');
-      setJustClosed(false);
-      setShowRegisterModal(false);
-      setBills({ '20000': 0, '10000': 0, '5000': 0, '2000': 0, '1000': 0 });
-      setFinalAmount('');
-      setOpeningObservation('');
-      setDifferenceObservation('');
+      try {
+        await openCashRegister(terminal.id, calculatedInitialAmount, lastRegister?.id, openingObservation);
+        showNotification('Caja abierta exitosamente');
+        setJustClosed(false);
+        setShowRegisterModal(false);
+        setBills({ '20000': 0, '10000': 0, '5000': 0, '2000': 0, '1000': 0 });
+        setFinalAmount('');
+        setOpeningObservation('');
+        setDifferenceObservation('');
+      } catch (error) {
+        // Error notification handled by AppContext
+      }
     } else if (activeRegister) {
       if (Math.abs(closingDifference) > 0.01 && !differenceObservation.trim()) {
         showNotification('Debe ingresar una observación obligatoria si hay diferencia.', 'error');
         return;
       }
-      await closeCashRegister(activeRegister.id, Number(finalAmount), differenceReason, differenceObservation);
-      showNotification('Caja cerrada exitosamente');
-      setJustClosed(true);
-      setShowRegisterModal(false);
-      setBills({ '20000': 0, '10000': 0, '5000': 0, '2000': 0, '1000': 0 });
-      setFinalAmount('');
-      setOpeningObservation('');
-      setDifferenceObservation('');
+      try {
+        await closeCashRegister(activeRegister.id, Number(finalAmount), differenceReason, differenceObservation);
+        showNotification('Caja cerrada exitosamente');
+        setJustClosed(true);
+        setShowRegisterModal(false);
+        setBills({ '20000': 0, '10000': 0, '5000': 0, '2000': 0, '1000': 0 });
+        setFinalAmount('');
+        setOpeningObservation('');
+        setDifferenceObservation('');
+      } catch (error) {
+        // Error notification handled by AppContext
+      }
     }
   };
 
@@ -461,18 +469,22 @@ export const POS: React.FC = () => {
       return;
     }
 
-    await addCashMovement({
-      registerId: activeRegister.id,
-      type: pettyCashType,
-      amount,
-      reason: `${pettyCashType === 'in' ? 'Aporte' : 'Retiro'} Caja Chica: ${pettyCashReason.trim()}`
-    });
+    try {
+      await addCashMovement({
+        registerId: activeRegister.id,
+        type: pettyCashType,
+        amount,
+        reason: `${pettyCashType === 'in' ? 'Aporte' : 'Retiro'} Caja Chica: ${pettyCashReason.trim()}`
+      });
 
-    showNotification(pettyCashType === 'in' ? 'Aporte de caja registrado' : 'Retiro de caja chica registrado');
-    setShowPettyCashModal(false);
-    setPettyCashAmount('');
-    setPettyCashReason('');
-    setPettyCashType('out');
+      showNotification(pettyCashType === 'in' ? 'Aporte de caja registrado' : 'Retiro de caja chica registrado');
+      setShowPettyCashModal(false);
+      setPettyCashAmount('');
+      setPettyCashReason('');
+      setPettyCashType('out');
+    } catch (error) {
+      // Error notification handled by AppContext
+    }
   };
 
   const filteredProducts = useMemo(() => {
@@ -1033,7 +1045,7 @@ export const POS: React.FC = () => {
                 <select
                   value={selectedBranch}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="bg-transparent outline-none text-sm font-medium min-w-[150px]"
+                  className="bg-transparent outline-none text-sm font-medium min-w-[150px] [&>option]:bg-surface-container-lowest [&>option]:text-on-surface"
                 >
                   <option value="all">Todas las Sucursales</option>
                   {branches.map(b => (
@@ -1159,10 +1171,11 @@ export const POS: React.FC = () => {
               return (
               <div 
                 key={item.cartItemId} 
-                className={`flex items-center gap-3 p-3 rounded-xl transition-all border ${
+                onClick={() => setSelectedCartIndex(index)}
+                className={`flex items-center gap-3 p-3 rounded-xl transition-all border cursor-pointer ${
                   index === selectedCartIndex 
-                    ? 'bg-primary-container border-primary shadow-sm ring-1 ring-primary ring-offset-1 ring-offset-surface-container-lowest' 
-                    : 'bg-surface-container-low border-transparent'
+                    ? 'bg-primary/10 border-primary shadow-sm ring-1 ring-primary ring-offset-1 ring-offset-surface-container-lowest' 
+                    : 'bg-surface-container-low border-transparent hover:border-outline-variant'
                 }`}
               >
                 <div className="flex-1 min-w-0">

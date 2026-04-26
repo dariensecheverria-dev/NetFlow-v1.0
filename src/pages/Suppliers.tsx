@@ -20,42 +20,49 @@ export const Suppliers: React.FC = () => {
 
   const suppliersWithMetrics = useMemo(() => {
     return suppliers.map(supplier => {
-      const supplierOrders = purchaseOrders.filter(po => po.supplier === supplier.id);
+      const allSupplierOrders = purchaseOrders.filter(po => po.supplier === supplier.id);
       
-      if (supplierOrders.length === 0) {
+      if (allSupplierOrders.length === 0) {
         return supplier;
       }
 
-      const completedOrders = supplierOrders.filter(po => po.status === 'completed');
-      const fulfillmentRate = supplierOrders.length > 0 
-        ? Math.round((completedOrders.length / supplierOrders.length) * 100) 
-        : 0;
+      const supplierOrders = allSupplierOrders.filter(po => po.status === 'completed');
+      const cancelledOrders = allSupplierOrders.filter(po => po.status === 'cancelled');
 
-      let totalDeliveryDays = 0;
-      let ordersWithDeliveryTime = 0;
+      const totalOrders = allSupplierOrders.length;
+      const cancellationRate = totalOrders > 0 ? (cancelledOrders.length / totalOrders) * 100 : 0;
 
-      completedOrders.forEach(po => {
-        if (po.receivedDate) {
-          const days = differenceInDays(parseISO(po.receivedDate), parseISO(po.date));
-          totalDeliveryDays += Math.max(0, days); // Ensure no negative days
-          ordersWithDeliveryTime++;
+      let totalDays = 0;
+      let totalFulfillment = 0;
+      let validDeliveryCount = 0;
+
+      supplierOrders.forEach(po => {
+        if (po.date && po.receivedDate) {
+          const days = Math.max(0, (new Date(po.receivedDate).getTime() - new Date(po.date).getTime()) / (1000 * 3600 * 24));
+          totalDays += days;
+          validDeliveryCount++;
+        }
+        const expectedQty = po.items.reduce((s, i) => s + i.quantity, 0);
+        const receivedQty = po.items.reduce((s, i) => s + (i.receivedQuantity || 0), 0);
+        if (expectedQty > 0) {
+          totalFulfillment += (receivedQty / expectedQty);
         }
       });
 
-      const avgDeliveryDays = ordersWithDeliveryTime > 0 
-        ? Math.round(totalDeliveryDays / ordersWithDeliveryTime) 
-        : 0;
-
-      let rating: 'excellent' | 'good' | 'poor' = 'poor';
-      if (fulfillmentRate >= 90 && avgDeliveryDays <= 3) rating = 'excellent';
-      else if (fulfillmentRate >= 70 && avgDeliveryDays <= 7) rating = 'good';
-      else if (fulfillmentRate >= 90) rating = 'good'; // Good fulfillment but slow delivery
+      const avgDeliveryDays = validDeliveryCount > 0 ? totalDays / validDeliveryCount : 0;
+      const avgFulfillment = supplierOrders.length > 0 ? totalFulfillment / supplierOrders.length : 0;
+      let rating: 'excellent' | 'good' | 'poor' = 'good';
+      
+      if (avgFulfillment >= 0.95 && avgDeliveryDays <= 3 && cancellationRate < 10) rating = 'excellent';
+      else if (avgFulfillment < 0.7 || avgDeliveryDays > 7 || cancellationRate > 30) rating = 'poor';
 
       return {
         ...supplier,
         metrics: {
-          avgDeliveryDays,
-          fulfillmentRate,
+          avgDeliveryDays: Number(avgDeliveryDays.toFixed(1)),
+          fulfillmentRate: Number((avgFulfillment * 100).toFixed(0)),
+          cancellationRate: Number(cancellationRate.toFixed(0)),
+          totalOrders,
           rating
         }
       };
@@ -159,14 +166,19 @@ export const Suppliers: React.FC = () => {
                   <td className="p-4">
                     {supplier.metrics ? (
                       <div className="flex flex-col gap-1">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium w-fit
-                          ${supplier.metrics.rating === 'excellent' ? 'bg-green-100 text-green-800' : 
-                            supplier.metrics.rating === 'good' ? 'bg-blue-100 text-blue-800' : 
-                            'bg-red-100 text-red-800'}`}>
-                          {supplier.metrics.rating === 'excellent' ? 'Excelente' : supplier.metrics.rating === 'good' ? 'Medio' : 'Deficiente'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium w-fit
+                            ${supplier.metrics.rating === 'excellent' ? 'bg-green-100 text-green-800' : 
+                              supplier.metrics.rating === 'good' ? 'bg-blue-100 text-blue-800' : 
+                              'bg-red-100 text-red-800'}`}>
+                            {supplier.metrics.rating === 'excellent' ? 'Excelente' : supplier.metrics.rating === 'good' ? 'Medio' : 'Deficiente'}
+                          </span>
+                          <span className="text-xs text-on-surface-variant font-medium">
+                            {supplier.metrics.totalOrders} órdenes
+                          </span>
+                        </div>
                         <span className="text-xs text-on-surface-variant">
-                          {supplier.metrics.fulfillmentRate}% cumpl. | {supplier.metrics.avgDeliveryDays} días prom.
+                          {supplier.metrics.fulfillmentRate}% cumpl. | {supplier.metrics.avgDeliveryDays} días prom. | {supplier.metrics.cancellationRate}% cancel.
                         </span>
                       </div>
                     ) : (

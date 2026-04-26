@@ -490,7 +490,7 @@ export const Users: React.FC = () => {
               ) : (
                 <input
                   type="text"
-                  value={currentUser?.companyId || ''}
+                  value={getCompanyName(currentUser?.companyId || '')}
                   disabled
                   className="w-full px-3 py-2 border border-outline rounded-xl bg-surface-container-low text-on-surface-variant outline-none"
                 />

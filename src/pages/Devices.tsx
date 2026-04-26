@@ -144,8 +144,8 @@ export const Devices: React.FC = () => {
       setPanicTerminalId(null);
       setPanicAmount('');
     } catch (error) {
+      // Error notification handled by AppContext
       console.error("Error closing register remotely:", error);
-      showNotification('Error al cerrar la caja remotamente', 'error');
     }
   };
 

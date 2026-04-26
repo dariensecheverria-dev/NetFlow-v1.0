@@ -56,6 +56,7 @@
 
 @layer base {
   .dark {
+    color-scheme: dark;
     --color-surface-container-lowest: #0f0f13;
     --color-background: #111118;
     --color-primary-fixed: #dde1ff;

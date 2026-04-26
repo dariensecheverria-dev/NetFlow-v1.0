@@ -48,26 +48,41 @@ import { collection, getDocs, query, where, deleteDoc, doc } from 'firebase/fire
   const filteredSales = useMemo(() => {
     return sales.filter(s => {
       const matchBranch = selectedBranch === 'all' || s.branchId === selectedBranch;
-      const matchCashier = selectedCashier === 'all' || s.cashierId === selectedCashier;
+      
+      let matchCashier = true;
+      if (user?.role === 'master') {
+        matchCashier = selectedCashier === 'all' || s.cashierId === selectedCashier;
+      } else if (user?.role === 'owner') {
+        const saleUser = users.find(u => u.id === s.cashierId);
+        const isAllowed = saleUser ? ['owner', 'admin', 'cashier'].includes(saleUser.role) : true;
+        matchCashier = isAllowed && (selectedCashier === 'all' || s.cashierId === selectedCashier);
+      } else if (user?.role === 'admin') {
+        const saleUser = users.find(u => u.id === s.cashierId);
+        const isAllowed = saleUser ? ['admin', 'cashier'].includes(saleUser.role) : true;
+        matchCashier = isAllowed && (selectedCashier === 'all' || s.cashierId === selectedCashier);
+      } else {
+        // Cashiers only see their own sales
+        matchCashier = s.cashierId === user?.id;
+      }
       
       let matchDate = true;
       if (startDate && endDate) {
         const saleDate = parseISO(s.date);
         matchDate = isWithinInterval(saleDate, {
-          start: startOfDay(new Date(startDate)),
-          end: endOfDay(new Date(endDate))
+          start: startOfDay(new Date(`${startDate}T00:00:00`)),
+          end: endOfDay(new Date(`${endDate}T00:00:00`))
         });
       } else if (startDate) {
         const saleDate = parseISO(s.date);
-        matchDate = saleDate >= startOfDay(new Date(startDate));
+        matchDate = saleDate >= startOfDay(new Date(`${startDate}T00:00:00`));
       } else if (endDate) {
         const saleDate = parseISO(s.date);
-        matchDate = saleDate <= endOfDay(new Date(endDate));
+        matchDate = saleDate <= endOfDay(new Date(`${endDate}T00:00:00`));
       }
 
       return matchBranch && matchCashier && matchDate;
     });
-  }, [sales, selectedBranch, selectedCashier, startDate, endDate]);
+  }, [sales, selectedBranch, selectedCashier, startDate, endDate, user, users]);
 
   // Sort sales by date descending
   const sortedSales = useMemo(() => 
@@ -198,19 +213,28 @@ import { collection, getDocs, query, where, deleteDoc, doc } from 'firebase/fire
             </div>
           )}
           
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-on-surface-variant flex items-center gap-1"><User size={14}/> Cajero</label>
-            <select
-              value={selectedCashier}
-              onChange={(e) => { setSelectedCashier(e.target.value); setCurrentPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="all">Todos los Cajeros</option>
-              {users.map(u => (
-                <option key={u.id} value={u.id}>{u.name}</option>
-              ))}
-            </select>
-          </div>
+          {user?.role !== 'cashier' && (
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-on-surface-variant flex items-center gap-1"><User size={14}/> Cajero / Usuario</label>
+              <select
+                value={selectedCashier}
+                onChange={(e) => { setSelectedCashier(e.target.value); setCurrentPage(1); }}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="all">Todos los Usuarios</option>
+                {users
+                  .filter(u => {
+                    if (user?.role === 'master') return true;
+                    if (user?.role === 'owner') return ['owner', 'admin', 'cashier'].includes(u.role);
+                    if (user?.role === 'admin') return ['admin', 'cashier'].includes(u.role);
+                    return false;
+                  })
+                  .map(u => (
+                    <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="space-y-1">
             <label className="text-xs font-medium text-on-surface-variant flex items-center gap-1"><Calendar size={14}/> Desde</label>
@@ -218,7 +242,8 @@ import { collection, getDocs, query, where, deleteDoc, doc } from 'firebase/fire
               type="date"
               value={startDate}
               onChange={(e) => { setStartDate(e.target.value); setCurrentPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
+              onClick={(e) => 'showPicker' in HTMLInputElement.prototype && (e.target as HTMLInputElement).showPicker()}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary cursor-pointer"
             />
           </div>
 
@@ -228,7 +253,8 @@ import { collection, getDocs, query, where, deleteDoc, doc } from 'firebase/fire
               type="date"
               value={endDate}
               onChange={(e) => { setEndDate(e.target.value); setCurrentPage(1); }}
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary"
+              onClick={(e) => 'showPicker' in HTMLInputElement.prototype && (e.target as HTMLInputElement).showPicker()}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary cursor-pointer"
             />
           </div>
         </div>

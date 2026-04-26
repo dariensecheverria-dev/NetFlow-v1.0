@@ -54,3 +54,19 @@ DETALLE: COMPROMISOS ADQUIRIDOS (Por Analizar / En Progreso)
 - Monedas/Billetes ocultables en Cashmanagement.
 
 *(Nota: FIFO, Separación SKU/EAN, Modo Playground, e Informes de Ganancias Netas ya fueron COMPELTADOS en fases previas).*
+
+--------------------------------------------------------
+OBSERVACIONES Y BUGS (Pruebas en Producción Vercel)
+--------------------------------------------------------
+1. [COMPLETADO - SEGURIDAD/PRIVACIDAD] Pestaña Ventas: Filtros de "cajero" restringidos según el rol jerárquico. El cajero ya no ve el filtro (solo ve sus ventas), y el admin/dueño solo ve usuarios hacia abajo.
+2. [COMPLETADO - BUG CRÍTICO] Cierre/Apertura de Caja:
+   - Resuelto: Falso positivo por errores silenciosos ("cierre exitoso").
+   - Resuelto: Error 404 Vercel al recargar la página.
+   - Resuelto: Fallo silencioso por variables String en reglas de Firestore.
+3. [COMPLETADO - UI/UX] Modo Oscuro en POS: Se corrigió el fondo del producto seleccionado en el carrito (cambiando bg-primary-container por bg-primary/10) para mantener la legibilidad del texto sin perder la indicación visual de selección.
+4. [COMPLETADO - MEJORA] Órdenes de Compra (Recepción parcial): Al aceptar una OC, a veces no llegan todos los productos. Se debe agregar un estado "incompleto" con la opción de colocar la cantidad real que llegó.
+5. [COMPLETADO - MEJORA] Historial de Órdenes de Compra: Agregar historial para las OC que contenga: proveedor, productos pendientes (si quedaron), días que tardó en llegar, y expandible a más datos.
+6. [COMPLETADO - MEJORA] Facturas de Compra: Funcionalidad para registrar la factura de compra que emiten los proveedores.
+7. [COMPLETADO - BUG] Filtro de Fechas en Ventas: Se corrigió el problema de huso horario (UTC) forzando el parseo de la fecha a formato local añadiendo T00:00:00, para evitar que los días se corran al anterior.
+8. [COMPLETADO - MEJORA] Eficiencia de Proveedor: Medición automática de días de demora, porcentaje de cumplimiento, órdenes totales, porcentaje de cancelación y visualización de estatus (Excelente, Medio, Deficiente) en el listado de proveedores y detalles de OC.
+9. [COMPLETADO - UI/UX] Vista Detalles Órdenes de Compra: La vista de los detalles de la orden de compra ahora se visualiza en una ventana modal separada (en vez de expandir la fila de la tabla) haciéndola más intuitiva.

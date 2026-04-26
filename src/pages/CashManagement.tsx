@@ -126,7 +126,7 @@ export const CashManagement: React.FC = () => {
               <select 
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="bg-transparent border-none text-sm focus:ring-0 outline-none font-medium"
+                className="bg-transparent border-none text-sm focus:ring-0 outline-none font-medium [&>option]:bg-surface-container-low [&>option]:text-on-surface"
               >
                 <option value="all">Todas las Sucursales</option>
                 {branches.map(b => (
@@ -157,7 +157,7 @@ export const CashManagement: React.FC = () => {
             <select
               value={selectedCashier}
               onChange={(e) => setSelectedCashier(e.target.value)}
-              className="bg-transparent border-none text-sm focus:ring-0 outline-none min-w-[120px]"
+              className="bg-transparent border-none text-sm focus:ring-0 outline-none min-w-[120px] [&>option]:bg-surface-container-low [&>option]:text-on-surface"
             >
               <option value="all">Todos los cajeros</option>
               {users.filter(u => u.role === 'cashier' || u.role === 'admin' || u.role === 'owner').map(u => (

@@ -172,7 +172,7 @@ export const Dashboard: React.FC = () => {
               <select
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="bg-transparent outline-none text-sm font-medium"
+                className="bg-transparent outline-none text-sm font-medium [&>option]:bg-surface-container-lowest [&>option]:text-on-surface"
               >
                 <option value="all">Todas las Sucursales</option>
                 {branches.map(b => (
@@ -187,7 +187,7 @@ export const Dashboard: React.FC = () => {
             <select
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value as DateRange)}
-              className="bg-transparent outline-none text-sm font-medium"
+              className="bg-transparent outline-none text-sm font-medium [&>option]:bg-surface-container-lowest [&>option]:text-on-surface"
             >
               <option value="today">Hoy</option>
               <option value="yesterday">Ayer</option>

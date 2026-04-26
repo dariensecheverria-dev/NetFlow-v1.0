@@ -57,6 +57,8 @@ export interface Supplier {
   metrics?: {
     avgDeliveryDays: number;
     fulfillmentRate: number;
+    cancellationRate?: number;
+    totalOrders?: number;
     rating: 'excellent' | 'good' | 'poor';
   };
 }
@@ -131,16 +133,38 @@ export interface Sale {
   changeAmount?: number;
 }
 
+export interface PurchaseOrderItem extends SaleItem {
+  receivedQuantity?: number;
+  status?: 'pending' | 'received' | 'partial' | 'cancelled';
+}
+
+export interface PurchaseOrderHistory {
+  id: string;
+  date: string;
+  type: 'received' | 'status_change' | 'note';
+  note?: string;
+  items?: { productId: string; quantity: number; name?: string }[];
+}
+
+export interface InvoiceDetails {
+  invoiceNumber: string;
+  date: string;
+  total?: number;
+  documentUrl?: string;
+}
+
 export interface PurchaseOrder {
   id: string;
   date: string;
   receivedDate?: string;
   supplier: string;
-  items: SaleItem[]; // Reusing SaleItem structure for simplicity (productId, quantity, price)
+  items: PurchaseOrderItem[];
   total: number;
-  status: 'pending' | 'completed' | 'cancelled';
+  status: 'pending' | 'partial' | 'completed' | 'cancelled';
   companyId?: string;
   branchId?: string;
+  history?: PurchaseOrderHistory[];
+  invoiceDetails?: InvoiceDetails;
 }
 
 export interface CashMovement {

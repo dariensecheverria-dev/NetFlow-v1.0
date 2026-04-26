@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Product, Category, Sale, PurchaseOrder, Supplier, CashRegister, CashMovement, AppState, Terminal, User, Company, CartTab, PaymentMethod, MultiPaymentDetail, Customer, DebtPayment, SaleItem, Branch } from '../types';
+import { Product, Category, Sale, PurchaseOrder, Supplier, CashRegister, CashMovement, AppState, Terminal, User, Company, CartTab, PaymentMethod, MultiPaymentDetail, Customer, DebtPayment, SaleItem, Branch, InvoiceDetails } from '../types';
 import { db } from '../firebase';
 import { useAuth } from './AuthContext';
 import { collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc, writeBatch, query, where, getDoc, setDoc, getDocs, limit } from 'firebase/firestore';
@@ -49,6 +49,7 @@ interface AppContextType extends AppState {
   addSale: (sale: Omit<Sale, 'id' | 'date'>) => Promise<void>;
   addPurchaseOrder: (order: Omit<PurchaseOrder, 'id' | 'date'>) => Promise<void>;
   updatePurchaseOrder: (id: string, updates: Partial<PurchaseOrder>) => Promise<void>;
+  receivePurchaseOrderItems: (id: string, itemsToReceive: { productId: string, quantity: number }[], invoiceDetails?: InvoiceDetails, forceClose?: boolean) => Promise<void>;
   addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<void>;
   updateSupplier: (id: string, supplier: Partial<Supplier>) => Promise<void>;
   deleteSupplier: (id: string) => Promise<void>;
@@ -797,7 +798,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addCategory = async (category: Omit<Category, 'id'>) => {
     try {
-      await addDoc(collection(db, 'categories'), { ...category, companyId: user?.companyId || '' });
+      await addDoc(collection(db, 'categories'), { companyId: user?.companyId || '', ...category });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'categories');
     }
@@ -823,9 +824,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addProduct = async (product: Omit<Product, 'id'>) => {
     try {
       await addDoc(collection(db, 'products'), { 
-        ...product, 
         companyId: user?.companyId || '',
-        branchId: user?.branchId || '' 
+        branchId: user?.branchId || '',
+        ...product
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'products');
@@ -952,54 +953,181 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const updateSupplierMetrics = async (supplierId: string) => {
+    try {
+      const supplier = suppliers.find(s => s.id === supplierId);
+      if (!supplier) return;
+
+      const supplierRef = doc(db, 'suppliers', supplierId);
+      
+      const allSupplierOrders = purchaseOrders.filter(po => po.supplier === supplierId);
+      const supplierOrders = allSupplierOrders.filter(po => po.status === 'completed');
+      const cancelledOrders = allSupplierOrders.filter(po => po.status === 'cancelled');
+      
+      const totalOrders = allSupplierOrders.length;
+      const cancellationRate = totalOrders > 0 ? (cancelledOrders.length / totalOrders) * 100 : 0;
+      
+      let totalDays = 0;
+      let totalFulfillment = 0;
+      let validDeliveryCount = 0;
+
+      supplierOrders.forEach(po => {
+        if (po.date && po.receivedDate) {
+          const days = Math.max(0, (new Date(po.receivedDate).getTime() - new Date(po.date).getTime()) / (1000 * 3600 * 24));
+          totalDays += days;
+          validDeliveryCount++;
+        }
+        const expectedQty = po.items.reduce((s, i) => s + i.quantity, 0);
+        const receivedQty = po.items.reduce((s, i) => s + (i.receivedQuantity || 0), 0);
+        if (expectedQty > 0) {
+          totalFulfillment += (receivedQty / expectedQty);
+        }
+      });
+
+      if (totalOrders > 0) {
+        const avgDeliveryDays = validDeliveryCount > 0 ? totalDays / validDeliveryCount : 0;
+        const avgFulfillment = supplierOrders.length > 0 ? totalFulfillment / supplierOrders.length : 0;
+        let rating: 'excellent' | 'good' | 'poor' = 'good';
+        
+        if (avgFulfillment >= 0.95 && avgDeliveryDays <= 3 && cancellationRate < 10) rating = 'excellent';
+        else if (avgFulfillment < 0.7 || avgDeliveryDays > 7 || cancellationRate > 30) rating = 'poor';
+
+        await updateDoc(supplierRef, {
+          metrics: {
+            avgDeliveryDays: Number(avgDeliveryDays.toFixed(1)),
+            fulfillmentRate: Number((avgFulfillment * 100).toFixed(0)),
+            cancellationRate: Number(cancellationRate.toFixed(0)),
+            totalOrders,
+            rating
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Failed to update supplier metrics', error);
+    }
+  };
+
   const updatePurchaseOrder = async (id: string, updates: Partial<PurchaseOrder>) => {
     try {
       const poRef = doc(db, 'purchaseOrders', id);
+      const poObj = purchaseOrders.find(p => p.id === id);
       
-      // If completing the order, update inventory
-      if (updates.status === 'completed') {
-        const order = purchaseOrders.find(po => po.id === id);
-        if (order && order.status !== 'completed') {
-          const batch = writeBatch(db);
-          batch.update(poRef, { ...updates, receivedDate: getSystemDate().toISOString() });
-          
-          order.items.forEach(item => {
-            const productRef = doc(db, 'products', item.productId);
-            const product = products.find(p => p.id === item.productId);
-            if (product) {
-              const newBatches = adjustProductBatches(
-                product.batches || [],
-                product.stock,
-                product.stock + item.quantity,
-                item.price, // Using the cost from the Purchase Order!
-                `po_${id}`
-              );
-
-              batch.update(productRef, {
-                stock: product.stock + item.quantity,
-                batches: newBatches,
-                cost: item.price // Update static cost as fallback
-              });
-            }
-          });
-          
-          await batch.commit();
-          return;
-        }
+      if (updates.status === 'completed' && poObj && !poObj.receivedDate) {
+         updates.receivedDate = getSystemDate().toISOString();
       }
-      
+
       await updateDoc(poRef, updates);
+
+      if (updates.status === 'completed' && poObj) {
+         updateSupplierMetrics(poObj.supplier);
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `purchaseOrders/${id}`);
+    }
+  };
+
+  const receivePurchaseOrderItems = async (
+    id: string,
+    itemsToReceive: { productId: string, quantity: number }[],
+    invoiceDetails?: InvoiceDetails,
+    forceClose?: boolean
+  ) => {
+    try {
+      const order = purchaseOrders.find(po => po.id === id);
+      if (!order) return;
+
+      const batch = writeBatch(db);
+      const poRef = doc(db, 'purchaseOrders', id);
+      const sysDate = getSystemDate().toISOString();
+
+      let allFullyReceived = true;
+      const updatedItems = order.items.map(item => {
+        const received = itemsToReceive.find(i => i.productId === item.productId);
+        const newlyReceivedQty = received?.quantity || 0;
+        const currentTotalReceived = (item.receivedQuantity || 0) + newlyReceivedQty;
+        
+        if (currentTotalReceived < item.quantity) {
+          allFullyReceived = false;
+        }
+
+        let newStatus = item.status || 'pending';
+        if (currentTotalReceived >= item.quantity) newStatus = 'received';
+        else if (currentTotalReceived > 0) newStatus = 'partial';
+
+        return {
+          ...item,
+          receivedQuantity: currentTotalReceived,
+          status: newStatus
+        };
+      });
+
+      // Adjust inventory for received items
+      itemsToReceive.forEach(receivedItem => {
+        if (receivedItem.quantity <= 0) return;
+        
+        const itemInOrder = order.items.find(i => i.productId === receivedItem.productId);
+        const productRef = doc(db, 'products', receivedItem.productId);
+        const product = products.find(p => p.id === receivedItem.productId);
+        
+        if (product && itemInOrder) {
+          const newBatches = adjustProductBatches(
+            product.batches || [],
+            product.stock,
+            product.stock + receivedItem.quantity,
+            itemInOrder.price, // Cost from the PO
+            `po_${id}`
+          );
+
+          batch.update(productRef, {
+            stock: product.stock + receivedItem.quantity,
+            batches: newBatches,
+            cost: itemInOrder.price
+          });
+        }
+      });
+
+      const newStatus = forceClose ? 'completed' : (allFullyReceived ? 'completed' : 'partial');
+      
+      const newHistoryEntry = {
+        id: `hist_${Date.now()}`,
+        date: sysDate,
+        type: 'received' as const,
+        note: forceClose ? 'Recepción parcial y cierre forzado' : 'Recepción de artículos',
+        items: itemsToReceive.filter(i => i.quantity > 0)
+      };
+
+      const updates: Partial<PurchaseOrder> = {
+        items: updatedItems,
+        status: newStatus,
+        history: [...(order.history || []), newHistoryEntry],
+        ...(invoiceDetails && { invoiceDetails }),
+        ...(newStatus === 'completed' && { receivedDate: sysDate })
+      };
+
+      if (newStatus === 'completed') {
+         updates.total = updatedItems.reduce((sum, item) => sum + (item.receivedQuantity || 0) * item.price, 0);
+      }
+
+      batch.update(poRef, updates);
+      await batch.commit();
+      
+      if (newStatus === 'completed') {
+        const poObj = purchaseOrders.find(p => p.id === id);
+        if (poObj) updateSupplierMetrics(poObj.supplier);
+      }
+
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `purchaseOrders/${id}`);
+      throw error;
     }
   };
 
   const addSupplier = async (supplier: Omit<Supplier, 'id'>) => {
     try {
       const newSupplier = {
-        ...supplier,
         companyId: user?.companyId || '',
-        branchId: user?.branchId || ''
+        branchId: user?.branchId || '',
+        ...supplier
       };
       await addDoc(collection(db, 'suppliers'), newSupplier);
     } catch (error) {
@@ -1026,10 +1154,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addCustomer = async (customer: Omit<Customer, 'id' | 'createdAt'>) => {
     try {
       const newCustomer = {
-        ...customer,
         createdAt: getSystemDate().toISOString(),
         companyId: user?.companyId || '',
-        branchId: user?.branchId || ''
+        branchId: user?.branchId || '',
+        ...customer
       };
       await addDoc(collection(db, 'customers'), newCustomer);
     } catch (error) {
@@ -1156,6 +1284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await addDoc(collection(db, 'cashRegisters'), newRegister);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'cashRegisters');
+      throw error;
     }
   };
 
@@ -1175,22 +1304,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       
       const cashFromMultiSales = registerSales.filter(s => s.paymentMethod === 'multipago' && s.multiPayments).reduce((sum, sale) => {
         const cashPayment = sale.multiPayments?.find(p => p.method === 'cash');
-        return sum + (cashPayment ? cashPayment.amount : 0);
+        return sum + (cashPayment ? Number(cashPayment.amount) : 0);
       }, 0);
 
       const cardFromMultiSales = registerSales.filter(s => s.paymentMethod === 'multipago' && s.multiPayments).reduce((sum, sale) => {
         const cardPayment = sale.multiPayments?.find(p => p.method === 'card');
-        return sum + (cardPayment ? cardPayment.amount : 0);
+        return sum + (cardPayment ? Number(cardPayment.amount) : 0);
       }, 0);
 
       const transferFromMultiSales = registerSales.filter(s => s.paymentMethod === 'multipago' && s.multiPayments).reduce((sum, sale) => {
         const transferPayment = sale.multiPayments?.find(p => p.method === 'transfer');
-        return sum + (transferPayment ? transferPayment.amount : 0);
+        return sum + (transferPayment ? Number(transferPayment.amount) : 0);
       }, 0);
 
       const registerMovements = cashMovements.filter(m => m.registerId === registerId);
-      const cashIn = registerMovements.filter(m => m.type === 'in').reduce((sum, m) => sum + m.amount, 0);
-      const cashOut = registerMovements.filter(m => m.type === 'out').reduce((sum, m) => sum + m.amount, 0);
+      const cashIn = registerMovements.filter(m => m.type === 'in').reduce((sum, m) => sum + Number(m.amount), 0);
+      const cashOut = registerMovements.filter(m => m.type === 'out').reduce((sum, m) => sum + Number(m.amount), 0);
 
       const totalCash = cashFromSales + cashFromMultiSales;
       const totalCard = cardFromSales + cardFromMultiSales;
@@ -1232,6 +1361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, 'cashRegisters');
+      throw error;
     }
   };
 
@@ -1293,6 +1423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await addDoc(collection(db, 'cashMovements'), newMovement);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'cashMovements');
+      throw error;
     }
   };
 
@@ -1308,7 +1439,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentCompany: effectiveCompany, loadingCompany, companyError,
       addCategory, updateCategory, deleteCategory,
       addProduct, updateProduct, deleteProduct, addSale,
-      addPurchaseOrder, updatePurchaseOrder,
+      addPurchaseOrder, updatePurchaseOrder, receivePurchaseOrderItems,
       addSupplier, updateSupplier, deleteSupplier,
       addCustomer, updateCustomer, deleteCustomer,
       addDebtPayment, updateDebtPayment, deleteDebtPayment,
